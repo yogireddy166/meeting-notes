@@ -92,7 +92,7 @@ select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--
     <div class="in">
       <div><label for="cid">Google OAuth Client ID</label><input id="cid" placeholder="1234…apps.googleusercontent.com" autocomplete="off"></div>
       <div class="grid">
-        <div><label for="prov">AI for summaries</label><select id="prov"><option value="claude">Claude (Anthropic API)</option><option value="gemini">Gemini (Google AI Studio)</option></select></div>
+        <div><label for="prov">AI for summaries</label><select id="prov"><option value="gemini">Gemini (free key from Google AI Studio)</option><option value="claude">Claude (Anthropic API, paid)</option></select></div>
         <div><label for="key">API key</label><input id="key" type="password" placeholder="Paste your API key" autocomplete="off"></div>
       </div>
       <div><label for="model">Model</label><input id="model"></div>
@@ -163,7 +163,7 @@ const store={get(k,d){try{const v=localStorage.getItem('mn_'+k);return v?JSON.pa
 const DEF_MODEL={claude:'claude-sonnet-5-5',gemini:'gemini-2.5-flash'};
 
 /* ---------- Settings ---------- */
-let cfg=store.get('cfg',{cid:'',prov:'claude',key:'',model:'',lang:'en-US'});
+let cfg=store.get('cfg',{cid:'',prov:'gemini',key:'',model:'',lang:'en-US'});
 $('cid').value=cfg.cid;$('prov').value=cfg.prov;$('key').value=cfg.key;$('model').value=cfg.model||DEF_MODEL[cfg.prov];
 if(!cfg.cid||!cfg.key)$('cfgbox').open=true;
 $('prov').addEventListener('change',()=>{$('model').value=DEF_MODEL[$('prov').value]});

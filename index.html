@@ -85,6 +85,7 @@ select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--
 <div class="wrap">
   <h1>Meeting Notes</h1>
   <p class="sub">Record a meeting, get a summary for each person who spoke, and save it as a Google Doc in your Drive's <b>Meetings</b> folder, named by date and topic.</p>
+  <div class="row" style="margin:-8px 0 18px"><button id="newm" type="button">+ Start a new meeting</button></div>
 
   <details class="box cfg" id="cfgbox">
     <summary>Settings (one-time setup)</summary>
@@ -348,6 +349,16 @@ function renderHist(){
   const h=store.get('hist',[]);
   $('hist').innerHTML=h.length?h.map(x=>`<li>${x.url&&x.url.startsWith('https://')?`<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>`:esc(x.title)} <span class="state">· ${esc(new Date(x.at).toLocaleString())}</span></li>`).join(''):'<li class="state">Nothing saved yet.</li>';
 }
+$('newm').addEventListener('click',async()=>{
+  const b=$('newm');
+  if(!b.dataset.arm){b.dataset.arm=1;b.textContent='Tap again to clear this meeting';setTimeout(()=>{delete b.dataset.arm;b.textContent='+ Start a new meeting'},3000);return}
+  delete b.dataset.arm;b.textContent='+ Start a new meeting';
+  if(listening)stopRec();
+  $('tx').value='';$('topic').value='';$('date').value=today();secs=0;$('timer').textContent=fmt(0);
+  summary=null;store.set('summary',null);current=null;lastSpk=null;renderChips();
+  $('out').innerHTML='';$('smsg').textContent='';$('dmsg').textContent='';$('fname').textContent='';$('partial').textContent='';
+  $('save').disabled=true;words();saveDraft();$('state').textContent='Tap the mic to start';window.scrollTo({top:0,behavior:'smooth'});
+});
 renderHist();
 const prev=store.get('summary',null);if(prev&&prev.overview&&$('tx').value.trim()){summary=prev;renderSummary(prev);$('save').disabled=false;showName()}
 }

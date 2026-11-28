@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Meeting Notes</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="theme-color" content="#00a86b">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -69,6 +74,11 @@ th,td{text-align:left;border-bottom:1px solid var(--line);padding:6px 8px;vertic
 .check{display:flex;gap:8px;align-items:center;font-size:15px;font-weight:400}
 .check input{width:20px;height:20px}
 @media(max-width:600px){.grid{grid-template-columns:minmax(0,1fr)}.recorder{grid-template-columns:auto minmax(0,1fr);gap:14px}.mic{width:80px;height:80px}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6em}.stack td::before{content:attr(data-l);float:inline-start;width:5.5em;margin-inline-start:-6em;font-weight:600}}
+
+.cfg summary{cursor:pointer;font-weight:800;padding:12px 16px}
+.cfg .in{display:grid;gap:12px;border-top:2px solid var(--line)}
+select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:4px;padding:10px 12px;min-height:44px}
+.acct{font-size:14px;color:var(--mute)}
 </style>
 </head>
 <body>
@@ -76,24 +86,41 @@ th,td{text-align:left;border-bottom:1px solid var(--line);padding:6px 8px;vertic
   <h1>Meeting Notes</h1>
   <p class="sub">Record a meeting, get a summary for each person who spoke, and save it as a Google Doc in your Drive's <b>Meetings</b> folder, named by date and topic.</p>
 
+  <details class="box cfg" id="cfgbox">
+    <summary>Settings (one-time setup)</summary>
+    <div class="in">
+      <div><label for="cid">Google OAuth Client ID</label><input id="cid" placeholder="1234…apps.googleusercontent.com" autocomplete="off"></div>
+      <div class="grid">
+        <div><label for="prov">AI for summaries</label><select id="prov"><option value="claude">Claude (Anthropic API)</option><option value="gemini">Gemini (Google AI Studio)</option></select></div>
+        <div><label for="key">API key</label><input id="key" type="password" placeholder="Paste your API key" autocomplete="off"></div>
+      </div>
+      <div class="grid">
+        <div><label for="model">Model</label><input id="model"></div>
+        <div><label for="lang">Speech language</label><select id="lang"><option value="en-US">English (US)</option><option value="en-IN">English (India)</option><option value="te-IN">Telugu</option><option value="hi-IN">Hindi</option></select></div>
+      </div>
+      <p class="hint" style="margin:0">Settings stay in this browser only. They are never sent anywhere except to Google and your AI provider.</p>
+      <div class="row"><button class="pri" id="savecfg" type="button">Save settings</button><span class="msg" id="cmsg"></span></div>
+    </div>
+  </details>
+
   <section class="box">
     <header><span class="n">1</span>Meeting details</header>
     <div class="in">
       <div class="grid">
         <div><label for="date">Date</label><input id="date" type="date"></div>
-        <div><label for="topic">Topic <span style="font-weight:400;color:var(--mute)">(leave blank and Claude picks one)</span></label><input id="topic" placeholder="e.g. CICS 6.3 upgrade status"></div>
+        <div><label for="topic">Topic <span style="font-weight:400;color:var(--mute)">(leave blank and the AI picks one)</span></label><input id="topic" placeholder="e.g. CICS 6.3 upgrade status"></div>
       </div>
       <label for="pname" style="margin-top:14px">People in the meeting</label>
       <form id="pform" class="row"><input id="pname" placeholder="Add a name" style="flex:1 1 180px"><button class="pri" type="submit">Add</button></form>
       <div class="chips" id="chips"></div>
-      <p class="hint">While recording, tap a name when that person starts talking. Their name is added to the transcript so the summary attributes it correctly. If you skip this, Claude works out the speakers from context.</p>
+      <p class="hint">While recording, tap a name when that person starts talking so the summary attributes it correctly.</p>
     </div>
   </section>
 
   <section class="box rec">
     <header><span class="n">2</span>Record</header>
     <div class="in">
-      <p class="note" id="nodict" hidden>Live recording isn't available in this browser. Tap the <b>microphone on your phone's keyboard</b> inside the box below and talk, or paste a transcript (from Zoom, Teams, Google Meet, or your phone's recorder app).</p>
+      <p class="note" id="nodict" hidden>Live recording isn't supported in this browser. Tap the <b>microphone on your phone's keyboard</b> inside the box below, or paste a transcript.</p>
       <div class="recorder">
         <button class="mic" id="mic" aria-label="Start recording"><svg viewBox="0 0 24 24" fill="none" stroke="#04140d" stroke-width="2" stroke-linecap="round"><rect x="9" y="2" width="6" height="12" rx="3" fill="#04140d"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg></button>
         <div><div class="timer" id="timer">00:00</div><div class="state" id="state">Tap the mic to start</div></div>
@@ -102,7 +129,7 @@ th,td{text-align:left;border-bottom:1px solid var(--line);padding:6px 8px;vertic
       <textarea id="tx" placeholder="The transcript appears here as people talk. You can also type, edit or paste."></textarea>
       <p class="partial" id="partial"></p>
       <div class="row"><button id="clear" type="button">Clear transcript</button></div>
-      <p class="hint">On a phone, keep the screen on while recording. If it locks, tap the mic again to continue.</p>
+      <p class="hint">Keep the screen on while recording. If it locks, tap the mic again to continue.</p>
     </div>
   </section>
 
@@ -127,37 +154,45 @@ th,td{text-align:left;border-bottom:1px solid var(--line);padding:6px 8px;vertic
   </section>
 </div>
 
+<script src="https://accounts.google.com/gsi/client" async></script>
 <script>
 {
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem('mn_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('mn_'+k,JSON.stringify(v))}catch(e){}}};
+const DEF_MODEL={claude:'claude-sonnet-5-5',gemini:'gemini-2.5-flash'};
+
+/* ---------- Settings ---------- */
+let cfg=store.get('cfg',{cid:'',prov:'claude',key:'',model:'',lang:'en-US'});
+$('cid').value=cfg.cid;$('prov').value=cfg.prov;$('key').value=cfg.key;$('model').value=cfg.model||DEF_MODEL[cfg.prov];$('lang').value=cfg.lang;
+if(!cfg.cid||!cfg.key)$('cfgbox').open=true;
+$('prov').addEventListener('change',()=>{$('model').value=DEF_MODEL[$('prov').value]});
+$('savecfg').addEventListener('click',()=>{
+  cfg={cid:$('cid').value.trim(),prov:$('prov').value,key:$('key').value.trim(),model:$('model').value.trim()||DEF_MODEL[$('prov').value],lang:$('lang').value};
+  store.set('cfg',cfg);token=null;$('cmsg').className='msg ok';$('cmsg').textContent='Saved.';
+  if(rec)rec.lang=cfg.lang;setTimeout(()=>$('cmsg').textContent='',2500);
+});
 
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-let people=store.get('people',[]), current=null, lastSpk=null, summary=null, dict=null, sampler=null, mcp=null;
-let secs=store.get('secs',0), tick=null, listening=false;
-
-$('date').value=store.get('date',today());
-$('topic').value=store.get('topic','');
-$('tx').value=store.get('tx','');
-
+let people=store.get('people',[]),current=null,lastSpk=null,summary=null;
+let secs=store.get('secs',0),tick=null,listening=false;
+$('date').value=store.get('date',today());$('topic').value=store.get('topic','');$('tx').value=store.get('tx','');
 const words=()=>{const n=($('tx').value.trim().match(/\S+/g)||[]).length;$('wc').textContent=n+' word'+(n===1?'':'s')};
 const fmt=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
 const saveDraft=()=>{store.set('tx',$('tx').value);store.set('topic',$('topic').value);store.set('date',$('date').value);store.set('secs',secs)};
 $('timer').textContent=fmt(secs);words();
 
+/* ---------- People ---------- */
 function renderChips(){
   $('chips').innerHTML=people.map((p,i)=>`<button type="button" class="chip${current===p?' on':''}" data-i="${i}">${esc(p)}<span class="x" data-del="${i}" aria-label="Remove ${esc(p)}">×</span></button>`).join('');
   store.set('people',people);
 }
-$('pform').addEventListener('submit',e=>{e.preventDefault();const v=$('pname').value.trim();if(v&&!people.includes(v)){people.push(v)}$('pname').value='';renderChips()});
+$('pform').addEventListener('submit',e=>{e.preventDefault();const v=$('pname').value.trim();if(v&&!people.includes(v))people.push(v);$('pname').value='';renderChips()});
 $('chips').addEventListener('click',e=>{
   const del=e.target.closest('[data-del]');
   if(del){const p=people[+del.dataset.del];people.splice(+del.dataset.del,1);if(current===p)current=null;renderChips();return}
   const b=e.target.closest('[data-i]');if(!b)return;
-  current=people[+b.dataset.i];
-  if(current!==lastSpk){appendText('',true)}
-  renderChips();
+  current=people[+b.dataset.i];if(current!==lastSpk)appendText('',true);renderChips();
 });
 function appendText(t,forceTag){
   const ta=$('tx');let v=ta.value;
@@ -167,26 +202,34 @@ function appendText(t,forceTag){
 }
 renderChips();
 ['tx','topic','date'].forEach(id=>$(id).addEventListener('input',()=>{words();saveDraft();if(id!=='tx')showName()}));
-$('clear').addEventListener('click',()=>{if($('clear').dataset.arm){$('tx').value='';secs=0;$('timer').textContent=fmt(0);lastSpk=null;words();saveDraft();delete $('clear').dataset.arm;$('clear').textContent='Clear transcript'}else{$('clear').dataset.arm=1;$('clear').textContent='Tap again to clear';setTimeout(()=>{delete $('clear').dataset.arm;$('clear').textContent='Clear transcript'},3000)}});
+$('clear').addEventListener('click',()=>{const b=$('clear');if(b.dataset.arm){$('tx').value='';secs=0;$('timer').textContent=fmt(0);lastSpk=null;words();saveDraft();delete b.dataset.arm;b.textContent='Clear transcript'}else{b.dataset.arm=1;b.textContent='Tap again to clear';setTimeout(()=>{delete b.dataset.arm;b.textContent='Clear transcript'},3000)}});
 
-/* ---------- Recording ---------- */
+/* ---------- Recording (Web Speech API) ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null,wantOn=false;
+if(!SR){$('nodict').hidden=false}else{
+  rec=new SR();rec.continuous=true;rec.interimResults=true;rec.lang=cfg.lang;
+  rec.onresult=e=>{let interim='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)appendText(r[0].transcript.trim());else interim+=r[0].transcript}$('partial').textContent=interim};
+  rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){wantOn=false;setLive(false,'Microphone not allowed. Allow it in browser settings, or use your keyboard mic.')}};
+  rec.onend=()=>{$('partial').textContent='';if(wantOn){try{rec.start()}catch(x){setLive(false,'Paused. Tap the mic to continue.');wantOn=false}}else setLive(false,'Paused. Tap the mic to continue.')};
+}
 function setLive(on,label){
-  listening=on;$('mic').classList.toggle('live',on);$('mic').setAttribute('aria-label',on?'Stop recording':'Start recording');
-  $('state').textContent=label;
+  listening=on;$('mic').classList.toggle('live',on);$('mic').setAttribute('aria-label',on?'Stop recording':'Start recording');$('state').textContent=label;
   clearInterval(tick);if(on)tick=setInterval(()=>{secs++;$('timer').textContent=fmt(secs);if(secs%10===0)saveDraft()},1000);
 }
+function stopRec(){wantOn=false;if(rec)try{rec.stop()}catch(e){}setLive(false,'Paused. Tap the mic to continue.')}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&listening)stopRec()});
 $('mic').addEventListener('click',()=>{
-  if(!dict){$('tx').focus();$('state').textContent='Use your keyboard mic in the box below';return}
-  if(listening){setLive(false,'Stopping…');d_stop();return}
-  const p=dict.start();setLive(true,'Listening…');
-  p.catch(err=>{const c=err&&err.code||err&&err.message||'';setLive(false,c.includes('not_granted')?'Microphone not allowed. Use your keyboard mic below.':'Could not start. Tap to try again.')});
+  if(!rec){$('tx').focus();$('state').textContent='Use your keyboard mic in the box below';return}
+  if(listening){stopRec();return}
+  rec.lang=cfg.lang;wantOn=true;
+  try{rec.start();setLive(true,'Listening…')}catch(e){setLive(false,'Could not start. Tap to try again.')}
 });
-async function d_stop(){try{await dict.stop()}catch(e){}setLive(false,'Paused. Tap the mic to continue.')}
 
 /* ---------- Summary ---------- */
 function prompt(){
   const ppl=people.length?people.join(', '):'(not given; infer from the transcript, use "Speaker 1", "Speaker 2" if names are unknown)';
-  return `You are a precise meeting secretary. Summarize the meeting transcript below.
+  return `You are a precise meeting secretary. Summarize the meeting transcript below in English.
 
 Meeting date: ${$('date').value}
 Topic given by user: ${$('topic').value.trim()||'(none, suggest a short topic of 3 to 7 words)'}
@@ -194,7 +237,7 @@ Participants: ${ppl}
 
 Lines starting with "Name:" were spoken by that person until the next name tag. Untagged text: attribute it from context when you reasonably can, otherwise "Unattributed". Speech-to-text may contain errors; fix obvious mis-hearings quietly. Do not invent anything not supported by the transcript.
 
-Return ONLY JSON with this shape:
+Return ONLY JSON, no code fences, with this shape:
 {"topic":"short topic (use the user's if given)","overview":"3-5 sentence summary of the whole meeting","participants":[{"name":"...","points":["what this person said, raised, proposed or agreed to"]}],"decisions":["..."],"action_items":[{"owner":"...","task":"...","due":"date or empty"}],"open_questions":["..."]}
 Include every person who spoke in participants, each with 2-6 concise points.
 
@@ -203,9 +246,20 @@ TRANSCRIPT:
 ${$('tx').value.trim()}
 """`;
 }
+async function askAI(p){
+  if(cfg.prov==='gemini'){
+    const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(cfg.model)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':cfg.key},body:JSON.stringify({contents:[{role:'user',parts:[{text:p}]}],generationConfig:{responseMimeType:'application/json',temperature:0.2}})});
+    const j=await r.json();if(!r.ok)throw new Error(j.error&&j.error.message||('HTTP '+r.status));
+    return j.candidates[0].content.parts.map(x=>x.text||'').join('');
+  }
+  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':cfg.key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:cfg.model,max_tokens:4000,messages:[{role:'user',content:p}]})});
+  const j=await r.json();if(!r.ok)throw new Error(j.error&&j.error.message||('HTTP '+r.status));
+  return j.content.map(x=>x.text||'').join('');
+}
+const parseJSON=t=>{const a=t.indexOf('{'),b=t.lastIndexOf('}');return JSON.parse(t.slice(a,b+1))};
 function renderSummary(s){
   const li=a=>(a&&a.length)?'<ul>'+a.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'<p class="state">None.</p>';
-  const ai=(s.action_items||[]);
+  const ai=s.action_items||[];
   $('out').innerHTML=`<h3>${esc(s.topic)}</h3><p>${esc(s.overview)}</p>
   <h3>By person</h3>${(s.participants||[]).map(p=>`<div class="person"><b>${esc(p.name)}</b>${li(p.points)}</div>`).join('')}
   <h3>Decisions</h3>${li(s.decisions)}
@@ -213,24 +267,53 @@ function renderSummary(s){
   <h3>Open questions</h3>${li(s.open_questions)}`;
 }
 $('summ').addEventListener('click',async()=>{
-  if(!sampler){$('smsg').className='msg err';$('smsg').textContent='Summarizing is not available in this view. Open the page in the Claude app or on claude.ai.';return}
-  if(($('tx').value.trim().match(/\S+/g)||[]).length<15){$('smsg').className='msg err';$('smsg').textContent='The transcript is too short to summarize yet.';return}
-  if(listening)await d_stop();
-  $('summ').disabled=true;$('smsg').className='msg';$('smsg').innerHTML='<span class="spin"></span>Summarizing…';
+  const m=$('smsg');
+  if(!cfg.key){m.className='msg err';m.textContent='Add your AI API key in Settings first.';$('cfgbox').open=true;return}
+  if(($('tx').value.trim().match(/\S+/g)||[]).length<15){m.className='msg err';m.textContent='The transcript is too short to summarize yet.';return}
+  if(listening)stopRec();
+  $('summ').disabled=true;m.className='msg';m.innerHTML='<span class="spin"></span>Summarizing…';
   try{
-    let s=await sampler.json(prompt(),{modelTier:'default'});
-    if(typeof s==='string')s=JSON.parse(s);
-    if(!s||!s.overview)throw new Error('Unexpected answer');
+    const s=parseJSON(await askAI(prompt()));
+    if(!s||!s.overview)throw new Error('Unexpected answer from the AI');
     summary=s;store.set('summary',s);
     if(!$('topic').value.trim()&&s.topic){$('topic').value=s.topic;saveDraft()}
-    renderSummary(s);$('smsg').textContent='';$('save').disabled=false;showName();
-  }catch(e){
-    $('smsg').className='msg err';
-    $('smsg').textContent=e&&e.code==='rate_limited'?'Too many requests. Wait a minute and try again.':e&&e.code==='not_granted'?'Summarizing was not allowed.':'Could not summarize. Try again.';
-  }finally{$('summ').disabled=false}
+    renderSummary(s);m.textContent='';$('save').disabled=false;showName();
+  }catch(e){m.className='msg err';m.textContent='Could not summarize: '+(e.message||e)}
+  finally{$('summ').disabled=false}
 });
 
-/* ---------- Drive ---------- */
+/* ---------- Google Drive ---------- */
+let token=null,tokenExp=0;
+function getToken(){
+  return new Promise((res,rej)=>{
+    if(token&&Date.now()<tokenExp)return res(token);
+    if(!cfg.cid)return rej(new Error('Add your Google OAuth Client ID in Settings first.'));
+    if(!window.google||!google.accounts||!google.accounts.oauth2)return rej(new Error('Google sign-in did not load. Check your connection and reload.'));
+    const c=google.accounts.oauth2.initTokenClient({client_id:cfg.cid,scope:'https://www.googleapis.com/auth/drive.file',
+      callback:r=>{if(r.error)return rej(new Error(r.error_description||r.error));token=r.access_token;tokenExp=Date.now()+(r.expires_in-60)*1000;res(token)},
+      error_callback:e=>rej(new Error(e.message||e.type||'Sign-in was cancelled'))});
+    c.requestAccessToken({prompt:''});
+  });
+}
+async function gapi(url,opt={}){
+  const r=await fetch(url,{...opt,headers:{...(opt.headers||{}),Authorization:'Bearer '+token}});
+  const j=await r.json().catch(()=>({}));
+  if(r.status===401){token=null;throw new Error('Google sign-in expired. Tap Save again.')}
+  if(!r.ok)throw new Error(j.error&&j.error.message||('Drive error '+r.status));
+  return j;
+}
+async function folderId(){
+  const q=encodeURIComponent("name = 'Meetings' and mimeType = 'application/vnd.google-apps.folder' and trashed = false");
+  const l=await gapi('https://www.googleapis.com/drive/v3/files?q='+q+'&fields=files(id)&spaces=drive');
+  if(l.files&&l.files.length)return l.files[0].id;
+  const f=await gapi('https://www.googleapis.com/drive/v3/files?fields=id',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'Meetings',mimeType:'application/vnd.google-apps.folder'})});
+  return f.id;
+}
+async function createDoc(title,html,parent){
+  const b='mn'+Math.random().toString(36).slice(2);
+  const body=`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({name:title,mimeType:'application/vnd.google-apps.document',parents:[parent]})}\r\n--${b}\r\nContent-Type: text/html; charset=UTF-8\r\n\r\n${html}\r\n--${b}--`;
+  return gapi('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body});
+}
 const docTitle=()=>{const t=($('topic').value.trim()||(summary&&summary.topic)||'Meeting').replace(/[\\/:*?"<>|]+/g,' ').trim();return `${$('date').value||today()} - ${t}`};
 function showName(){$('fname').textContent=summary?'File: '+docTitle():''}
 function docHtml(s){
@@ -246,42 +329,20 @@ function docHtml(s){
   if($('inctx').checked)h+=`<h2>Full transcript</h2>${$('tx').value.trim().split(/\n{2,}/).map(p=>'<p>'+esc(p).replace(/\n/g,'<br>')+'</p>').join('')}`;
   return h+'</body></html>';
 }
-function payloadOf(r){let p=r&&r.payload!==undefined?r.payload:r;if(typeof p==='string'){try{p=JSON.parse(p)}catch(e){}}if(p&&Array.isArray(p.content)&&p.content[0]&&typeof p.content[0].text==='string'){try{p=JSON.parse(p.content[0].text)}catch(e){}}return p}
-function findFile(p){
-  if(!p||typeof p!=='object')return null;
-  if(typeof p.id==='string')return p;
-  for(const k of ['files','items','results','file']){const v=p[k];if(Array.isArray(v)&&v.length)return findFile(v[0]);if(v&&typeof v==='object'){const f=findFile(v);if(f)return f}}
-  if(Array.isArray(p)&&p.length)return findFile(p[0]);
-  return null;
-}
-async function folderId(){
-  const cached=store.get('folder',null);
-  const r=await mcp.callTool('Google Drive','search_files',{query:"title = 'Meetings' and mimeType = 'application/vnd.google-apps.folder' and parentId = 'root' and trashed = false",excludeContentSnippets:true});
-  const f=findFile(payloadOf(r));
-  if(f){store.set('folder',f.id);return f.id}
-  if(cached)return cached;
-  const c=await mcp.callTool('Google Drive','create_file',{title:'Meetings',contentMimeType:'application/vnd.google-apps.folder'});
-  const nf=findFile(payloadOf(c));if(!nf)throw new Error('folder');
-  store.set('folder',nf.id);return nf.id;
-}
 $('save').addEventListener('click',async()=>{
-  if(!summary)return;
-  if(!mcp){$('dmsg').className='msg err';$('dmsg').textContent='Google Drive is not connected in this view. Connect Google Drive in Claude settings, then reopen this page.';return}
-  $('save').disabled=true;$('dmsg').className='msg';$('dmsg').innerHTML='<span class="spin"></span>Finding your Meetings folder…';
+  if(!summary)return;const m=$('dmsg');
+  $('save').disabled=true;m.className='msg';m.innerHTML='<span class="spin"></span>Signing in to Google…';
   try{
+    await getToken();
+    m.innerHTML='<span class="spin"></span>Finding your Meetings folder…';
     const fid=await folderId();
-    $('dmsg').innerHTML='<span class="spin"></span>Creating the Google Doc…';
-    const title=docTitle();
-    const r=await mcp.callTool('Google Drive','create_file',{title,parentId:fid,textContent:docHtml(summary),contentMimeType:'text/html'});
-    const f=findFile(payloadOf(r));
-    const url=f&&(typeof f.webViewLink==='string'&&f.webViewLink.startsWith('https://')?f.webViewLink:'https://docs.google.com/document/d/'+encodeURIComponent(f.id)+'/edit');
-    $('dmsg').className='msg ok';$('dmsg').innerHTML='Saved to Drive › Meetings as “'+esc(title)+'”.'+(url?' <a href="'+esc(url)+'" target="_blank" rel="noopener">Open the doc</a>':'');
-    const h=store.get('hist',[]);h.unshift({title,url:url||'',at:Date.now()});store.set('hist',h.slice(0,30));renderHist();
-  }catch(e){
-    const c=e&&e.code||'';
-    $('dmsg').className='msg err';
-    $('dmsg').textContent=c==='server_not_connected'?'Google Drive is not connected. Connect it in Claude settings and try again.':c==='not_granted'?'Drive access was not allowed for this page.':'Could not save to Drive. Try again.'+(e&&e.retryable?' (temporary error)':'');
-  }finally{$('save').disabled=false}
+    m.innerHTML='<span class="spin"></span>Creating the Google Doc…';
+    const title=docTitle();const f=await createDoc(title,docHtml(summary),fid);
+    const url=f.webViewLink&&f.webViewLink.startsWith('https://')?f.webViewLink:'https://docs.google.com/document/d/'+encodeURIComponent(f.id)+'/edit';
+    m.className='msg ok';m.innerHTML='Saved to Drive › Meetings as “'+esc(title)+'”. <a href="'+esc(url)+'" target="_blank" rel="noopener">Open the doc</a>';
+    const h=store.get('hist',[]);h.unshift({title,url,at:Date.now()});store.set('hist',h.slice(0,30));renderHist();
+  }catch(e){m.className='msg err';m.textContent='Could not save: '+(e.message||e)}
+  finally{$('save').disabled=false}
 });
 function renderHist(){
   const h=store.get('hist',[]);
@@ -289,18 +350,6 @@ function renderHist(){
 }
 renderHist();
 const prev=store.get('summary',null);if(prev&&prev.overview&&$('tx').value.trim()){summary=prev;renderSummary(prev);$('save').disabled=false;showName()}
-
-/* ---------- Capabilities ---------- */
-if(window.claude&&claude.use){
-  claude.use('dictation').then(d=>{
-    dict=d;if(!d){$('nodict').hidden=false;$('state').textContent='Tap the box below and use your keyboard mic';return}
-    d.onPartial(({text})=>{$('partial').textContent=text||''});
-    d.onFinal(({text})=>{$('partial').textContent='';if(text)appendText(text.trim())});
-    d.onState(({state,reason})=>{if(state==='listening'){if(!listening)setLive(true,'Listening…')}else if(listening){setLive(false,reason==='hidden'?'Paused because the screen changed. Tap the mic to continue.':'Paused. Tap the mic to continue.')}});
-  }).catch(()=>{$('nodict').hidden=false});
-  claude.use('sample').then(s=>{sampler=s}).catch(()=>{});
-  claude.use('mcp').then(m=>{mcp=m}).catch(()=>{});
-}else{$('nodict').hidden=false}
 }
 </script>
 </body>

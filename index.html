@@ -95,10 +95,7 @@ select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--
         <div><label for="prov">AI for summaries</label><select id="prov"><option value="claude">Claude (Anthropic API)</option><option value="gemini">Gemini (Google AI Studio)</option></select></div>
         <div><label for="key">API key</label><input id="key" type="password" placeholder="Paste your API key" autocomplete="off"></div>
       </div>
-      <div class="grid">
-        <div><label for="model">Model</label><input id="model"></div>
-        <div><label for="lang">Speech language</label><select id="lang"><option value="en-US">English (US)</option><option value="en-IN">English (India)</option><option value="te-IN">Telugu</option><option value="hi-IN">Hindi</option></select></div>
-      </div>
+      <div><label for="model">Model</label><input id="model"></div>
       <p class="hint" style="margin:0">Settings stay in this browser only. They are never sent anywhere except to Google and your AI provider.</p>
       <div class="row"><button class="pri" id="savecfg" type="button">Save settings</button><span class="msg" id="cmsg"></span></div>
     </div>
@@ -122,6 +119,7 @@ select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--
     <header><span class="n">2</span>Record</header>
     <div class="in">
       <p class="note" id="nodict" hidden>Live recording isn't supported in this browser. Tap the <b>microphone on your phone's keyboard</b> inside the box below, or paste a transcript.</p>
+      <div style="margin-bottom:14px;max-width:320px"><label for="slang">Speaking language</label><select id="slang"><option value="en-US">English (US)</option><option value="en-IN">English (India)</option><option value="te-IN">Telugu (తెలుగు)</option><option value="hi-IN">Hindi</option></select></div>
       <div class="recorder">
         <button class="mic" id="mic" aria-label="Start recording"><svg viewBox="0 0 24 24" fill="none" stroke="#04140d" stroke-width="2" stroke-linecap="round"><rect x="9" y="2" width="6" height="12" rx="3" fill="#04140d"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg></button>
         <div><div class="timer" id="timer">00:00</div><div class="state" id="state">Tap the mic to start</div></div>
@@ -137,6 +135,7 @@ select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--
   <section class="box sum">
     <header><span class="n">3</span>Summary</header>
     <div class="in">
+      <div style="margin-bottom:12px;max-width:320px"><label for="olang">Write the summary in</label><select id="olang"><option value="English">English</option><option value="Telugu">Telugu (తెలుగు)</option><option value="English, with each point also in Telugu">English + Telugu</option></select></div>
       <div class="row"><button class="pri" id="summ">Summarize meeting</button></div>
       <div class="msg" id="smsg"></div>
       <div class="out" id="out"></div>
@@ -165,13 +164,13 @@ const DEF_MODEL={claude:'claude-sonnet-5-5',gemini:'gemini-2.5-flash'};
 
 /* ---------- Settings ---------- */
 let cfg=store.get('cfg',{cid:'',prov:'claude',key:'',model:'',lang:'en-US'});
-$('cid').value=cfg.cid;$('prov').value=cfg.prov;$('key').value=cfg.key;$('model').value=cfg.model||DEF_MODEL[cfg.prov];$('lang').value=cfg.lang;
+$('cid').value=cfg.cid;$('prov').value=cfg.prov;$('key').value=cfg.key;$('model').value=cfg.model||DEF_MODEL[cfg.prov];
 if(!cfg.cid||!cfg.key)$('cfgbox').open=true;
 $('prov').addEventListener('change',()=>{$('model').value=DEF_MODEL[$('prov').value]});
 $('savecfg').addEventListener('click',()=>{
-  cfg={cid:$('cid').value.trim(),prov:$('prov').value,key:$('key').value.trim(),model:$('model').value.trim()||DEF_MODEL[$('prov').value],lang:$('lang').value};
+  cfg={cid:$('cid').value.trim(),prov:$('prov').value,key:$('key').value.trim(),model:$('model').value.trim()||DEF_MODEL[$('prov').value]};
   store.set('cfg',cfg);token=null;$('cmsg').className='msg ok';$('cmsg').textContent='Saved.';
-  if(rec)rec.lang=cfg.lang;setTimeout(()=>$('cmsg').textContent='',2500);
+  setTimeout(()=>$('cmsg').textContent='',2500);
 });
 
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
@@ -209,7 +208,7 @@ $('clear').addEventListener('click',()=>{const b=$('clear');if(b.dataset.arm){$(
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let rec=null,wantOn=false;
 if(!SR){$('nodict').hidden=false}else{
-  rec=new SR();rec.continuous=true;rec.interimResults=true;rec.lang=cfg.lang;
+  rec=new SR();rec.continuous=true;rec.interimResults=true;
   rec.onresult=e=>{let interim='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)appendText(r[0].transcript.trim());else interim+=r[0].transcript}$('partial').textContent=interim};
   rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){wantOn=false;setLive(false,'Microphone not allowed. Allow it in browser settings, or use your keyboard mic.')}};
   rec.onend=()=>{$('partial').textContent='';if(wantOn){try{rec.start()}catch(x){setLive(false,'Paused. Tap the mic to continue.');wantOn=false}}else setLive(false,'Paused. Tap the mic to continue.')};
@@ -223,20 +222,21 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&listening)
 $('mic').addEventListener('click',()=>{
   if(!rec){$('tx').focus();$('state').textContent='Use your keyboard mic in the box below';return}
   if(listening){stopRec();return}
-  rec.lang=cfg.lang;wantOn=true;
+  rec.lang=$('slang').value;wantOn=true;
   try{rec.start();setLive(true,'Listening…')}catch(e){setLive(false,'Could not start. Tap to try again.')}
 });
 
 /* ---------- Summary ---------- */
 function prompt(){
   const ppl=people.length?people.join(', '):'(not given; infer from the transcript, use "Speaker 1", "Speaker 2" if names are unknown)';
-  return `You are a precise meeting secretary. Summarize the meeting transcript below in English.
+  return `You are a precise meeting secretary. Summarize the meeting transcript below.
 
 Meeting date: ${$('date').value}
 Topic given by user: ${$('topic').value.trim()||'(none, suggest a short topic of 3 to 7 words)'}
 Participants: ${ppl}
 
 Lines starting with "Name:" were spoken by that person until the next name tag. Untagged text: attribute it from context when you reasonably can, otherwise "Unattributed". Speech-to-text may contain errors; fix obvious mis-hearings quietly. Do not invent anything not supported by the transcript.
+The transcript may be in Telugu, English, Hindi or a mix. Write every text value of the JSON in ${$('olang').value}. Keep people's names as given.
 
 Return ONLY JSON, no code fences, with this shape:
 {"topic":"short topic (use the user's if given)","overview":"3-5 sentence summary of the whole meeting","participants":[{"name":"...","points":["what this person said, raised, proposed or agreed to"]}],"decisions":["..."],"action_items":[{"owner":"...","task":"...","due":"date or empty"}],"open_questions":["..."]}
@@ -359,6 +359,8 @@ $('newm').addEventListener('click',async()=>{
   $('out').innerHTML='';$('smsg').textContent='';$('dmsg').textContent='';$('fname').textContent='';$('partial').textContent='';
   $('save').disabled=true;words();saveDraft();$('state').textContent='Tap the mic to start';window.scrollTo({top:0,behavior:'smooth'});
 });
+$('olang').value=store.get('olang','English');$('olang').addEventListener('change',()=>store.set('olang',$('olang').value));
+$('slang').value=store.get('slang','en-US');$('slang').addEventListener('change',()=>{store.set('slang',$('slang').value);if(listening)stopRec()});
 renderHist();
 const prev=store.get('summary',null);if(prev&&prev.overview&&$('tx').value.trim()){summary=prev;renderSummary(prev);$('save').disabled=false;showName()}
 }

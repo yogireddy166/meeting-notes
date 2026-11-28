@@ -10,7 +10,8 @@ A phone-friendly web app that records a meeting, turns speech into text and summ
 | `claude-artifact.html` | The claude.ai artifact version (works only when served from claude.ai) |
 
 ## Features
-- Live speech to text (Chrome on Android, Chrome/Edge on desktop, Safari on iPhone), or keyboard mic / pasted transcript
+- Live speech to text in English, Telugu or Hindi (Chrome on Android, Chrome/Edge on desktop, Safari on iPhone), or keyboard mic / pasted transcript
+- Summary in English, Telugu, or English + Telugu
 - Tap a person's name while they talk to tag who said what
 - AI summary: overview, per-person points, decisions, action items, open questions (Claude or Gemini)
 - Creates the Drive **Meetings** folder if missing, then a Google Doc with the summary and optional full transcript

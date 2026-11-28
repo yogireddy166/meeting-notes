@@ -66,6 +66,7 @@ th,td{text-align:left;border-bottom:1px solid var(--line);padding:6px 8px;vertic
 .hist a{color:var(--emd);font-weight:600}
 .spin{display:inline-block;width:16px;height:16px;border:3px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .8s linear infinite;vertical-align:-3px;margin-right:6px}
 @keyframes sp{to{transform:rotate(360deg)}}
+select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:4px;padding:10px 12px;min-height:44px}
 .check{display:flex;gap:8px;align-items:center;font-size:15px;font-weight:400}
 .check input{width:20px;height:20px}
 @media(max-width:600px){.grid{grid-template-columns:minmax(0,1fr)}.recorder{grid-template-columns:auto minmax(0,1fr);gap:14px}.mic{width:80px;height:80px}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6em}.stack td::before{content:attr(data-l);float:inline-start;width:5.5em;margin-inline-start:-6em;font-weight:600}}
@@ -95,6 +96,7 @@ th,td{text-align:left;border-bottom:1px solid var(--line);padding:6px 8px;vertic
     <header><span class="n">2</span>Record</header>
     <div class="in">
       <p class="note" id="nodict" hidden>Live recording isn't available in this browser. Tap the <b>microphone on your phone's keyboard</b> inside the box below and talk, or paste a transcript (from Zoom, Teams, Google Meet, or your phone's recorder app).</p>
+      <div style="margin-bottom:14px;max-width:320px"><label for="slang">Speaking language</label><select id="slang"><option value="">English (default)</option><option value="te">Telugu (తెలుగు)</option><option value="hi">Hindi</option></select></div>
       <div class="recorder">
         <button class="mic" id="mic" aria-label="Start recording"><svg viewBox="0 0 24 24" fill="none" stroke="#04140d" stroke-width="2" stroke-linecap="round"><rect x="9" y="2" width="6" height="12" rx="3" fill="#04140d"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg></button>
         <div><div class="timer" id="timer">00:00</div><div class="state" id="state">Tap the mic to start</div></div>
@@ -110,6 +112,7 @@ th,td{text-align:left;border-bottom:1px solid var(--line);padding:6px 8px;vertic
   <section class="box sum">
     <header><span class="n">3</span>Summary</header>
     <div class="in">
+      <div style="margin-bottom:12px;max-width:320px"><label for="olang">Write the summary in</label><select id="olang"><option value="English">English</option><option value="Telugu">Telugu (తెలుగు)</option><option value="English, with each point also in Telugu">English + Telugu</option></select></div>
       <div class="row"><button class="pri" id="summ">Summarize meeting</button></div>
       <div class="msg" id="smsg"></div>
       <div class="out" id="out"></div>
@@ -179,8 +182,8 @@ function setLive(on,label){
 $('mic').addEventListener('click',()=>{
   if(!dict){$('tx').focus();$('state').textContent='Use your keyboard mic in the box below';return}
   if(listening){setLive(false,'Stopping…');d_stop();return}
-  const p=dict.start();setLive(true,'Listening…');
-  p.catch(err=>{const c=err&&err.code||err&&err.message||'';setLive(false,c.includes('not_granted')?'Microphone not allowed. Use your keyboard mic below.':'Could not start. Tap to try again.')});
+  const lg=$('slang').value;const p=lg?dict.start({language:lg}):dict.start();setLive(true,'Listening…');
+  p.catch(err=>{const c=err&&err.code||err&&err.message||'';setLive(false,c.includes('not_granted')?'Microphone not allowed. Use your keyboard mic below.':c.includes('unavailable')&&lg?'This language is not available for live recording here. Use your phone keyboard mic set to that language.':'Could not start. Tap to try again.')});
 });
 async function d_stop(){try{await dict.stop()}catch(e){}setLive(false,'Paused. Tap the mic to continue.')}
 
@@ -194,6 +197,7 @@ Topic given by user: ${$('topic').value.trim()||'(none, suggest a short topic of
 Participants: ${ppl}
 
 Lines starting with "Name:" were spoken by that person until the next name tag. Untagged text: attribute it from context when you reasonably can, otherwise "Unattributed". Speech-to-text may contain errors; fix obvious mis-hearings quietly. Do not invent anything not supported by the transcript.
+The transcript may be in Telugu, English, Hindi or a mix. Write every text value of the JSON in ${$('olang').value}. Keep people's names as given.
 
 Return ONLY JSON with this shape:
 {"topic":"short topic (use the user's if given)","overview":"3-5 sentence summary of the whole meeting","participants":[{"name":"...","points":["what this person said, raised, proposed or agreed to"]}],"decisions":["..."],"action_items":[{"owner":"...","task":"...","due":"date or empty"}],"open_questions":["..."]}
@@ -298,6 +302,8 @@ $('newm').addEventListener('click',async()=>{
   $('out').innerHTML='';$('smsg').textContent='';$('dmsg').textContent='';$('fname').textContent='';$('partial').textContent='';
   $('save').disabled=true;words();saveDraft();$('state').textContent='Tap the mic to start';window.scrollTo({top:0,behavior:'smooth'});
 });
+$('olang').value=store.get('olang','English');$('olang').addEventListener('change',()=>store.set('olang',$('olang').value));
+$('slang').value=store.get('slang','');$('slang').addEventListener('change',()=>store.set('slang',$('slang').value));
 renderHist();
 const prev=store.get('summary',null);if(prev&&prev.overview&&$('tx').value.trim()){summary=prev;renderSummary(prev);$('save').disabled=false;showName()}
 

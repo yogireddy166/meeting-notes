@@ -1,5 +1,8 @@
 # Meeting Notes
 
+## ▶ [Open the app](https://yogireddy166.github.io/meeting-notes/)
+**https://yogireddy166.github.io/meeting-notes/**: open on your phone in Chrome, then ⋮ → Install app.
+
 A phone-friendly web app that records a meeting, turns speech into text and summarizes it for each person who spoke. It saves the result as a Google Doc in a **Meetings** folder in your Google Drive, named `YYYY-MM-DD - Topic`.
 
 ## Files
